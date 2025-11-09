@@ -1,0 +1,39 @@
+# ================================================
+# JupyterHub Hub Container
+# ================================================
+# This Dockerfile builds the JupyterHub orchestrator container
+# that manages user authentication and spawns single-user notebook servers.
+
+ARG JUPYTERHUB_VERSION=latest
+FROM quay.io/jupyterhub/jupyterhub:${JUPYTERHUB_VERSION}
+
+# ================================================
+# Install Dependencies
+# ================================================
+# - dockerspawner: Spawns user notebook servers as Docker containers
+# - jupyterhub-nativeauthenticator: Simple username/password authentication with self-registration
+RUN python3 -m pip install --no-cache-dir \
+    dockerspawner \
+    jupyterhub-nativeauthenticator \
+    psycopg2-binary
+
+# ================================================
+# Copy Configuration
+# ================================================
+COPY jupyterhub_config.py /srv/jupyterhub/jupyterhub_config.py
+
+# ================================================
+# Create Data Directory
+# ================================================
+RUN mkdir -p /data && \
+    chown -R 1000:1000 /data
+
+# ================================================
+# Working Directory
+# ================================================
+WORKDIR /srv/jupyterhub
+
+# ================================================
+# Entrypoint
+# ================================================
+CMD ["jupyterhub", "-f", "/srv/jupyterhub/jupyterhub_config.py"]

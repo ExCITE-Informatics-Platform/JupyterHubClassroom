@@ -1,0 +1,80 @@
+# ================================================
+# JupyterHub Single-User Notebook Container
+# ================================================
+# This Dockerfile builds the notebook environment that users interact with.
+# Each user gets their own instance of this container when they log in.
+
+FROM quay.io/jupyter/base-notebook:latest
+
+# ================================================
+# Install nbgitpuller and Educational Packages
+# ================================================
+USER root
+
+# Install Git (required for jupyterlab-git and nbgitpuller)
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends git && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+# Install nbgitpuller for course material distribution
+# Install jupyterlab-git for git integration in JupyterLab UI
+RUN pip install --no-cache-dir \
+    nbgitpuller \
+    jupyterlab-git
+
+# Install common data science packages for educational use
+RUN pip install --no-cache-dir \
+    numpy \
+    pandas \
+    matplotlib \
+    seaborn \
+    scikit-learn \
+    scipy \
+    statsmodels \
+    plotly \
+    ipywidgets
+
+# Install health data science specific packages
+RUN pip install --no-cache-dir \
+    sqlalchemy \
+    psycopg2-binary \
+    pyarrow
+
+# ================================================
+# Enable Extensions
+# ================================================
+# Enable nbgitpuller server extension
+RUN jupyter server extension enable --py nbgitpuller --sys-prefix
+
+# Enable JupyterLab Git extension (already installed via pip, just enable it)
+RUN jupyter server extension enable --py jupyterlab_git --sys-prefix
+
+# ================================================
+# Configure User Environment
+# ================================================
+USER ${NB_UID}
+
+# Set working directory to user's workspace
+WORKDIR /home/jovyan/work
+
+# Create directories for organization
+RUN mkdir -p /home/jovyan/work/{notebooks,data,projects}
+
+# ================================================
+# Environment Variables
+# ================================================
+# Disable token authentication (JupyterHub handles auth)
+ENV JUPYTER_ENABLE_LAB=yes
+
+# ================================================
+# Health Check
+# ================================================
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD jupyter --version || exit 1
+
+# ================================================
+# Default Command
+# ================================================
+# This is overridden by JupyterHub's spawner
+CMD ["start-notebook.sh"]

@@ -1,0 +1,109 @@
+version: "3.8"
+
+# ================================================
+# JupyterHub Classroom Docker Compose
+# ================================================
+# Educational JupyterHub deployment with:
+# - NativeAuthenticator for easy user management
+# - nbgitpuller for course material distribution
+# - PostgreSQL for hub metadata
+# - Per-user persistent volumes
+
+services:
+  # ================================================
+  # PostgreSQL Database
+  # ================================================
+  # Stores JupyterHub metadata (users, tokens, etc.)
+  db:
+    image: postgres:15-alpine
+    container_name: jupyterhub-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-jupyterhub}
+      POSTGRES_USER: ${POSTGRES_USER:-jupyterhub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - jupyterhub-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-jupyterhub}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ================================================
+  # JupyterHub Hub
+  # ================================================
+  # Main orchestrator that handles authentication and spawning
+  hub:
+    build:
+      context: .
+      dockerfile: Dockerfile.jupyterhub
+      args:
+        JUPYTERHUB_VERSION: ${JUPYTERHUB_VERSION:-latest}
+    image: jupyterhub-hub:latest
+    container_name: jupyterhub-hub
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${JUPYTERHUB_PORT:-8000}:8000"
+    networks:
+      - jupyterhub-network
+    volumes:
+      # JupyterHub configuration
+      - ./jupyterhub_config.py:/srv/jupyterhub/jupyterhub_config.py:ro
+      # Docker socket for spawning containers
+      - /var/run/docker.sock:/var/run/docker.sock:rw
+      # Hub data (database, cookie secrets, logs)
+      - jupyterhub-data:/data
+    environment:
+      # Admin Configuration
+      JUPYTERHUB_ADMIN: ${JUPYTERHUB_ADMIN:-admin}
+
+      # Docker Configuration
+      DOCKER_NETWORK_NAME: ${DOCKER_NETWORK_NAME:-jupyterhub-network}
+      DOCKER_NOTEBOOK_IMAGE: ${DOCKER_NOTEBOOK_IMAGE:-jupyterhub-notebook:latest}
+      DOCKER_NOTEBOOK_DIR: ${DOCKER_NOTEBOOK_DIR:-/home/jovyan/work}
+
+      # Database Configuration
+      POSTGRES_DB: ${POSTGRES_DB:-jupyterhub}
+      POSTGRES_USER: ${POSTGRES_USER:-jupyterhub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_HOST: db
+
+      # JupyterHub Configuration
+      JUPYTERHUB_CRYPT_KEY: ${JUPYTERHUB_CRYPT_KEY}
+    command: >
+      jupyterhub -f /srv/jupyterhub/jupyterhub_config.py
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/hub/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+# ================================================
+# Named Volumes
+# ================================================
+volumes:
+  # PostgreSQL database storage
+  postgres-data:
+    name: jupyterhub-postgres-data
+
+  # JupyterHub hub data (database, cookies, logs)
+  jupyterhub-data:
+    name: jupyterhub-hub-data
+
+  # Note: Per-user volumes are created dynamically by DockerSpawner
+  # Format: jupyterhub-user-{username}
+
+# ================================================
+# Networks
+# ================================================
+networks:
+  jupyterhub-network:
+    name: ${DOCKER_NETWORK_NAME:-jupyterhub-network}
+    driver: bridge
