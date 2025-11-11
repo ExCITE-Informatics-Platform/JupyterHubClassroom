@@ -4,14 +4,14 @@ A production-ready JupyterHub deployment designed for educational environments w
 
 ## Features
 
-✅ **Self-Service User Registration** - Students can sign up with username/password
-✅ **Course Material Distribution** - nbgitpuller integration for automatic content delivery
-✅ **Persistent User Workspaces** - Individual Docker volumes for each user
-✅ **Resource Management** - CPU and memory limits per user
-✅ **PostgreSQL Backend** - Reliable metadata storage
-✅ **Data Science Ready** - Pre-installed packages (numpy, pandas, matplotlib, scikit-learn)
-✅ **Health Data Science** - SQLAlchemy, psycopg2, pyarrow for database work
-✅ **Modern Interface** - JupyterLab with git integration
+**Self-Service User Registration** - Students can sign up with username/password
+**Course Material Distribution** - nbgitpuller integration for automatic content delivery
+**Persistent User Workspaces** - Individual Docker volumes for each user
+**Resource Management** - CPU and memory limits per user
+**PostgreSQL Backend** - Reliable metadata storage
+**Data Science Ready** - Pre-installed packages (numpy, pandas, matplotlib, scikit-learn)
+**Health Data Science** - SQLAlchemy, psycopg2, pyarrow for database work
+**Modern Interface** - JupyterLab with git integration
 
 ## Quick Start
 
